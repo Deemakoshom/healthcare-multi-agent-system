@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import json
 
 import pytest
@@ -19,7 +19,10 @@ def inputs():
     return snapshots, roster, evidence
 
 
-def build(inputs, now=NOW, **kw):
+REPORT_TIME = NOW + timedelta(minutes=1)
+
+
+def build(inputs, now=REPORT_TIME, **kw):
     s,r,e = inputs
     return build_partner_events(s, roster=r, critical_evidence=e, now=now, **kw)
 
@@ -46,7 +49,23 @@ def test_no_patient_or_facility_details_in_capacity(inputs):
     p=select(build(inputs),R10)[0]['payload']
     assert set(p)=={'dataset_id','facility_group','available_beds','window_start','window_end','source_ref','data_kind'}
     assert p['data_kind']=='observed'
-    assert p['window_start']==p['window_end']==NOW.isoformat()
+    assert datetime.fromisoformat(p['window_start']) == NOW
+    assert datetime.fromisoformat(p['window_end']) == REPORT_TIME
+
+
+def test_zero_window_suppresses_only_r10(inputs):
+    result = build(inputs, NOW)
+    assert len(select(result, R08)) == 10
+    assert not select(result, R10)
+    assert result['suppressed'][-1]['reason'] == 'NON_POSITIVE_OBSERVATION_WINDOW'
+
+
+@pytest.mark.parametrize('end', [NOW, NOW-timedelta(seconds=1), NOW.astimezone(timezone.utc)])
+def test_hub_rejects_non_positive_r10_window(inputs, end):
+    message = select(build(inputs), R10)[0]
+    message['payload']['window_end'] = end.isoformat()
+    with pytest.raises(ValueError, match='window_start must precede'):
+        validate_message(message)
 
 
 def test_expiry_exact_boundary(inputs):
@@ -84,7 +103,7 @@ def test_stale_beds_blocks_group(inputs):
 def test_future_beds_blocks_group(inputs):
     s,r,e=inputs
     bed=next(x for x in s[0].resources if x.resource_type=='general_bed')
-    bed.observed_at=NOW+timedelta(minutes=1)
+    bed.observed_at=REPORT_TIME+timedelta(seconds=1)
     assert not select(build(inputs),R10)
 
 
@@ -157,5 +176,5 @@ def test_sqlite_adapter_matches_csv_without_writes():
                 keys=list(rows[0]); c.execute(text(f'CREATE TABLE {name} ('+','.join(f'{k} TEXT' for k in keys)+')'))
                 c.execute(text(f'INSERT INTO {name} ('+','.join(keys)+') VALUES ('+','.join(':'+k for k in keys)+')'),rows)
         def payloads(r): return [m['payload'] for m in r['events']]
-        assert payloads(preview(NOW,engine=e))==payloads(preview(NOW))
+        assert payloads(preview(REPORT_TIME,engine=e))==payloads(preview(REPORT_TIME))
     finally: e.dispose()

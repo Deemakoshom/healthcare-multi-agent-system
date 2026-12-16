@@ -125,3 +125,23 @@ def test_no_clock_rewind_or_naive():
 def test_returned_snapshot_isolated():
     h=EnergyMonitor(base()); r=h.apply(EVENTS[0],NOW); r.snapshot.resources[0].available=0
     assert h.snapshot.resources[0].available==23
+
+
+def test_optional_asset_id_kept_in_message_identity():
+    h = EnergyMonitor(base())
+    m = event(asset_id='POWER-ASSET-DEMO-01')
+    r = h.apply(m, NOW)
+    assert r.status == 'accepted' and r.snapshot.readiness == 'uncertain'
+    assert h.apply(m, NOW).status == 'duplicate'
+    m['payload']['asset_id'] = 'POWER-ASSET-DEMO-02'
+    with pytest.raises(ValueError, match='Conflicting message ID'):
+        h.apply(m, NOW)
+
+
+@pytest.mark.parametrize('asset', ['', None, 123])
+def test_invalid_asset_id_rejected(asset):
+    h = EnergyMonitor(base())
+    before = h.snapshot
+    with pytest.raises(ValueError):
+        h.apply(event(asset_id=asset), NOW)
+    assert h.snapshot == before

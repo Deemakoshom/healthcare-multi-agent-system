@@ -106,12 +106,14 @@ Use this only with authorized local test configuration. `--keep` retains a verif
 ### R08 / R10 partner contract verification (Phase 2)
 
 ```powershell
-& $ml -m backend.h2_partner_local --source csv --clock 2026-12-05T10:42:00+02:00 --demo-services
-& $ml -m backend.h2_partner_local --source db --clock 2026-12-05T10:42:00+02:00 --demo-services
+& $ml -m backend.h2_partner_local --source csv --clock 2026-12-05T10:43:00+02:00 --demo-services
+& $ml -m backend.h2_partner_local --source db --clock 2026-12-05T10:43:00+02:00 --demo-services
 & $ml -m backend.h2_partner_local --source csv --clock 2026-12-05T10:52:00+02:00 --demo-services
 ```
 
-Both fresh inputs produced 10 R08 `healthcare.critical_load.summary` events (525 kW total critical demand) for E1 and one R10 `healthcare.capacity.summary` event (388 observed general beds for HOSPITALS-DEMO) for ED1. R10 reports aggregate observed capacity, not admission eligibility. At expiry all 11 messages were suppressed. The envelopes are validated through the existing Hub adapter; no network send or database write occurs. Optional `--output` writes a new local JSON file without overwriting an existing file. R08 incoming `energy.supply.status` is handled by the existing energy monitor. Critical demand evidence comes from the dated synthetic critical-load fixture, not live electrical readings. Joint Phase 2 delivery is not established by these previews.
+Contract compliance update: R10 requires a strictly positive observation window. At 10:42 the zero-duration report is suppressed; use the explicit 10:43 replay clock while evidence remains current. Optional R08 asset_id is validated and retained in the envelope identity, not used to infer aggregate facility supply.
+
+Historical pre-fix verification: both fresh inputs produced 10 R08 `healthcare.critical_load.summary` events (525 kW total critical demand) for E1 and one R10 `healthcare.capacity.summary` event (388 observed general beds for HOSPITALS-DEMO) for ED1. R10 reports aggregate observed capacity, not admission eligibility. At expiry all 11 messages were suppressed. The envelopes are validated through the existing Hub adapter; no network send or database write occurs. Optional `--output` writes a new local JSON file without overwriting an existing file. R08 incoming `energy.supply.status` is handled by the existing energy monitor. Critical demand evidence comes from the dated synthetic critical-load fixture, not live electrical readings. Joint Phase 2 delivery is not established by these previews.
 
 ### Scheduled persistence with independent consumer reads
 

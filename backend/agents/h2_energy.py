@@ -71,6 +71,9 @@ class EnergyMonitor:
         payload = dict(message['payload'])
         if payload.pop('facility_id') != self._snapshot.facility_id:
             raise ValueError('Energy event belongs to another facility')
+        # The validated wire asset identifier is metadata, not a Power field.
+        # Keep it in the original envelope for message identity checks.
+        payload.pop('asset_id', None)
         power = Power.model_validate(payload)
         serialized = json.dumps(message, sort_keys=True, separators=(',', ':'), allow_nan=False)
         mid = message['message_id']

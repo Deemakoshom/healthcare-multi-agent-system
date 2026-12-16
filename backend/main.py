@@ -1,8 +1,10 @@
 
 import json
 from pathlib import Path
+from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from backend.database import engine
@@ -80,15 +82,21 @@ def health():
             conn.execute(text("SELECT 1"))
 
         return {
+            "status": "ok",
+            "version": "3.0",
+            "time": datetime.now(timezone.utc).isoformat(),
             "api": "running",
             "database": "connected"
         }
 
     except SQLAlchemyError:
-        raise HTTPException(
-            status_code=503,
-            detail="Database connection failed"
-        )
+        return JSONResponse(status_code=503, content={
+            "error": {
+                "code": "SERVICE_UNAVAILABLE",
+                "message": "Database connection failed",
+                "details": {}
+            }
+        })
 
 
 # ==========================================

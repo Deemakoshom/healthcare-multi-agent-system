@@ -64,7 +64,7 @@ def build_partner_events(snapshots, *, roster, critical_evidence, now,
 
     roster maps every directory facility ID to its group (not inferred from
     available snapshots). R10 windows cover observed sample times through the
-    report clock, not future validity. A point observation may have start=end.
+    report clock, not future validity. A zero-duration window is suppressed.
     No forecast, patient/incident information, or readiness inference is used.
     Repeated calls generate new message IDs; durable dedup is a later layer.
     """
@@ -117,11 +117,16 @@ def build_partner_events(snapshots, *, roster, critical_evidence, now,
             suppressed.append(dict(relationship_id='R10', facility_group=group,
                                    reason='INCOMPLETE_CURRENT_GENERAL_BEDS', facilities=missing))
             continue
+        window_start = min(r.observed_at for _, r in rows)
+        if window_start >= now:
+            suppressed.append(dict(relationship_id='R10', facility_group=group,
+                                   reason='NON_POSITIVE_OBSERVATION_WINDOW'))
+            continue
         evidence = [(fid, r.model_dump(mode='json')) for fid,r in rows]
         fingerprint = sha256(json.dumps([group,evidence], sort_keys=True, separators=(',',':')).encode()).hexdigest()
         p = dict(dataset_id='H2-CAP-'+fingerprint[:24], facility_group=group,
                  available_beds=sum(r.available for _,r in rows),
-                 window_start=min(r.observed_at for _,r in rows).isoformat(), window_end=now.isoformat(),
+                 window_start=window_start.isoformat(), window_end=now.isoformat(),
                  source_ref='H2-GENERAL-BED-'+fingerprint, data_kind='observed')
         events.append(_envelope(R10, p, now, scenario_id, correlation_id))
     return dict(simulated=True, sent=False, events=events, suppressed=suppressed)

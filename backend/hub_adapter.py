@@ -70,6 +70,10 @@ def validate_message(m):
         schema=json.loads((ROOT/'contracts/hub_payloads'/f'{key}.{suffix}.schema.json').read_text(encoding='utf-8'))
         errors=list(Draft202012Validator(schema,format_checker=FormatChecker()).iter_errors(p))
         require(not errors,'Payload validation failed: '+(errors[0].message if errors else ''))
+    if key == 'healthcare.capacity.summary':
+        start = datetime.fromisoformat(p['window_start'].replace('Z', '+00:00'))
+        end = datetime.fromisoformat(p['window_end'].replace('Z', '+00:00'))
+        require(start < end, 'R10 window_start must precede window_end')
     return key
 
 
