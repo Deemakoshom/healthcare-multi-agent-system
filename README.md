@@ -85,7 +85,7 @@ The detailed expected/actual output is also in [`docs/task1_healthcare_review_lo
 | Scenario order/reset check | `unavailable → awaiting_approval → success → unavailable` |
 | Malformed JSON recovery | Error shown; previous scenario state/result preserved; valid JSON remains loadable |
 
-The targeted test run emitted one environment-level `PytestRemovedIn10Warning` from the installed AnyIO pytest plugin; it did not fail a project test. The full project suite must be run again from the complete Git checkout after applying this revision. The review archive available for this update omitted `datasets/` and `migrations/`, so a full-suite result cannot be honestly reported from that archive.
+On 2026-12-19, the team ran the full suite twice from its complete Windows checkout: `978 passed in 25.60s`, then `978 passed in 25.51s`. Those runs preceded the later Task 2 dashboard wording change. The focused scenario suite run in the review workspace was `16 passed`; its environment emitted one AnyIO/Pytest deprecation warning, which did not fail a test. Re-run the frontend build after the dashboard wording change before treating that UI revision as verified.
 
 ## Verify
 
@@ -100,22 +100,11 @@ npm run build
 
 The runner pins synthetic timestamps and mock evidence. It is a workflow demonstration, not a clinical validation or live emergency dispatch service.
 
-The review archive received for this update did not contain the repository's `datasets/` or `migrations/` directories. The two scenario suites are verified here; the entire existing suite cannot be confirmed from that archive because H2 tests require the omitted CSV data. Apply this overlay to the complete Git checkout before producing the final project ZIP.
+## GitHub submission status
 
-## GitHub submission steps still to complete
+The healthcare scenario review and Task 2 dashboard clarification have been pushed and merged. GitHub showed PR #13 merged to `main`, with abbreviated main commit `f320130`. The repository is public, so Management can read it. To record the full current SHA after pulling `main`, run `git pull origin main` followed by `git rev-parse HEAD` from the repository root.
 
-This workspace copy is an archive without a `.git` directory or remote, so it cannot create or verify the team's commit SHA, push to GitHub, or change repository permissions. Apply the updated files to the team's Git checkout, then from PowerShell at the repository root run:
-
-```powershell
-git status --short --branch
-git add README.md docs/task1_healthcare_review_log.txt
-git commit -m "docs: record healthcare scenario review results"
-git push
-git rev-parse HEAD
-git remote -v
-```
-
-Copy the resulting full SHA and repository URL into the submission message. If the repository is private, grant Management read access in GitHub. Member contribution links and any real partner message can be added tomorrow; the archive contains only synthetic partner examples in `mock_integrations/transportation_routes.json` and `mock_integrations/phase1_expected_trace.json`, not a real partner message.
+Member-specific contribution links remain to be added when the team has collected them. The repository contains synthetic partner fixtures only; include an actual partner message only if the team received one.
 
 
 ## Task 2 integration status
