@@ -1,38 +1,159 @@
-# MedCity AI — Healthcare Multi-Agent System
 
-Healthcare sector prototype for Task 1 review. Records and scenario evidence are synthetic. The scenario review runner is stateless and does not send Hub messages, persist scenario state, reserve real resources, dispatch an ambulance, or perform a physical handover.
+# 🏥 MedCity AI
+### Smart City Healthcare Multi-Agent System
 
-## Agents and scenario participation
+![Status](https://img.shields.io/badge/Status-Foundation-teal)
+![Python](https://img.shields.io/badge/Python-Backend-blue)
+![React](https://img.shields.io/badge/React-Frontend-61DAFB)
+![Database](https://img.shields.io/badge/PostgreSQL-Database-336791)
+![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-green)
 
-| Agent | Responsibility | In the submitted review scenario |
+![MedCity AI](frontend/public/hospital-hero.webp)
+
+## 📌 Project Overview
+
+MedCity AI is a Smart City Healthcare Multi-Agent System designed to coordinate hospital resources, emergency incidents, hospital recommendations, ambulance planning, and patient handover through five specialized AI agents.
+
+The system integrates with other smart city sectors through a shared Hub communication protocol.
+
+## ✨ System Features
+
+- Interactive healthcare command center
+- Hospital capacity and resource monitoring
+- Emergency incident management
+- AI agent monitoring
+- Ambulance and route visualization
+- Hospital preparation and handover
+- Cross-sector integration center
+- Dark and light modes
+- Synthetic data and scenario replay
+
+## 🤖 AI Agents
+
+| ID | Agent | Responsibility |
 |---|---|---|
-| H1 — Intake & Assessment | Validates the structured incident and medical needs. | Runs first in both cases. |
-| H2 — Hospital Monitoring | Provides the current synthetic facility snapshot, including resources/readiness. | Runs in both cases; the reported ICU availability is the only difference between the two JSON cases. |
-| H3 — Hospital Recommendation | Checks eligibility and ranks facilities against needs and current evidence. | Runs in both cases. In the unavailable case it excludes the facility and stops the graph. In the success case it recommends the eligible facility. |
-| H4 — Ambulance Planning | Validates route evidence and checks mock transport reservation/capacity. | Runs only after H3 finds an eligible facility and route. |
-| H5 — Preparation & Handover | Checks preparation evidence and waits for an explicit reviewer approval action. | In the success case, first returns `awaiting_approval`; the interface button records a simulated reviewer action, then H5 reaches `approved`. Dispatch and handover are not executed. |
+| H1 | Intake & Assessment | Structure emergency medical requirements |
+| H2 | Hospital Monitoring | Monitor hospital capacity and readiness |
+| H3 | Hospital Recommendation | Evaluate and rank eligible hospitals |
+| H4 | Ambulance Planning | Coordinate routes and resource reservations |
+| H5 | Preparation & Handover | Reception, approval and handover |
 
-The success run participates through H1–H5. H5 does not auto-approve: it waits until the reviewer clicks **Approve preparation**. The unavailable run stops after H3 because there is no eligible hospital; downstream agents do not execute. H2 is an independent monitor whose snapshot is passed to H3/H5 by the coordinator.
+Agent implementation is currently in progress.
 
-## Run locally on Windows
+## 🏗️ System Architecture
 
-Requires Python 3.11+, Node.js 22+, and PowerShell. This review runner does not require PostgreSQL, Ollama, a Hub URL, or credentials. Use UTF-8 for PowerShell test output if needed:
-
-```powershell
-[Console]::InputEncoding = [System.Text.UTF8Encoding]::new()
-[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
-$env:PYTHONUTF8 = "1"
+```mermaid
+flowchart TD
+    UI[React Frontend] <--> API[FastAPI Backend]
+    API <--> DB[(PostgreSQL)]
+    API <--> LG[LangGraph Foundation]
+    LG <--> H1[H1 Assessment]
+    LG <--> H2[H2 Monitoring]
+    LG <--> H3[H3 Recommendation]
+    LG <--> H4[H4 Planning]
+    LG <--> H5[H5 Handover]
+    API <--> HA[Hub Adapter]
+    HA <-. Future live integration .-> HUB[Smart City Hub]
+    HUB <--> E[Emergency]
+    HUB <--> T[Transportation]
+    HUB <--> P[Energy]
+    HUB <--> ED[Education]
+    HUB <--> W[Waste]
 ```
 
-From the repository root, install backend dependencies and start the stateless scenario API:
+## 💻 Technology Stack
 
-```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-scenario.txt
-.\.venv\Scripts\python.exe -m uvicorn backend.scenario_api:app --host 127.0.0.1 --port 8002
+| Layer | Technology |
+|---|---|
+| Frontend | React, Vite, CSS |
+| Backend | Python, FastAPI |
+| Database | PostgreSQL, SQLAlchemy |
+| Agent Orchestration | LangGraph |
+| Data Validation | Pydantic, JSON Schema |
+| Integration | REST APIs, HTTPX |
+| Testing | Pytest |
+| Version Control | Git & GitHub |
+
+## 📊 Synthetic Dataset
+
+| Dataset | Records |
+|---|---:|
+| Hospitals | 10 |
+| Hospital Resources | 60 |
+| Hospital Status | 10 |
+| Hospital History | 21,600 |
+| Hospital Responses | 200 |
+| Medical Waste | 100 |
+| Emergency Incidents | 200 |
+| Ambulances | 5 |
+
+All data is synthetic and intended for academic development and simulation.
+
+## 🔗 Cross-Sector Integration
+
+The integration foundation follows the proposed Smart City Hub v3.0 contracts.
+
+- Emergency
+- Transportation
+- Energy
+- Education
+- Waste Management
+
+The Hub Adapter currently supports local validation and fixture replay across 16 integration contracts. Live Hub connectivity requires management configuration and joint testing.
+
+## 📂 Project Structure
+
+```text
+backend/
+    agents/
+    schemas/
+    workflows/
+    main.py
+    database.py
+    hub_adapter.py
+
+frontend/
+    public/
+    src/
+
+contracts/
+datasets/
+mock_integrations/
+tests/
+
+schema.sql
+load_data.sql
+requirements-backend.txt
+requirements-contracts.txt
+requirements-workflow.txt
 ```
 
-In a second PowerShell window:
+## 🚀 Getting Started
+
+### Backend
+
+Run from the repository root:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-backend.txt -r requirements-contracts.txt -r requirements-workflow.txt
+```
+
+Configure PostgreSQL using `backend/.env.example` as a template for a local `backend/.env` file.
+
+For database setup, see `START_HERE.md`.
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload
+```
+
+API documentation:
+
+http://127.0.0.1:8000/docs
+
+### Frontend
+
+Open a separate terminal:
 
 ```powershell
 cd frontend
@@ -40,77 +161,75 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite (normally `http://localhost:5173`) and go to **Integration Center → Healthcare scenario · H1–H5**. The dedicated scenario API runs on port 8002. The existing dashboard snapshot API uses port 8000 and is optional for this scenario lab; if it is unavailable, the dashboard uses local fixtures while the scenario runner remains available.
+Open the local URL displayed by Vite.
 
-## Review cases
+### Testing
 
-Load either file in the interface or enter the same values manually and click **Run same H1–H5 workflow**. The JSON and manual form call the same `POST /scenarios/healthcare/run` endpoint and the same LangGraph runner. The fixed clock is `2026-12-05T10:42:00+02:00`.
-
-- `frontend/public/scenarios/scenario_success.json`: same incident and care needs; 2 ICU beds; expected H1–H5 run and H5 returns `awaiting_approval`. The reviewer must click **Approve preparation** to record a simulated approval and reach `approved`.
-- `frontend/public/scenarios/scenario_unavailable.json`: identical fields except ICU availability is 0; expected **unavailable**, H3 excludes the facility for insufficient required ICU capacity, and H4/H5 do not run.
-
-Both cases can run repeatedly in either order because each request creates a new in-memory graph state. The upload handler parses and validates the complete JSON before replacing any form values. Malformed JSON leaves the current input and last result intact, displays an error, and does not call the API; a valid file can then be loaded and run.
-
-## Expected and actual review log
-
-Captured from the submitted source tree by `scripts/review_healthcare_scenarios.py` (reproducible command below). The result is a run log rather than a screenshot; all timestamps are fixed synthetic time:
-
-```text
-scenario_success.json: expected H5 awaiting explicit reviewer approval
-  actual: awaiting_approval; H5=awaiting_approval; blocked_at=prepare
-scenario_success.json + reviewer click: expected approved preparation
-  actual: success; workflow_status=review_complete; blocked_at=None
-  participating: H1, H2, H3, H4, H3, H4, H5
-  reason: Synthetic plan reached H5 preparation approval; no dispatch was sent.
-  approval action: recorded in-memory with simulated reviewer identity and fixed scenario time.
-scenario_unavailable.json: expected unavailable / H3 stops for ICU shortage
-  actual: unavailable; workflow_status=hold; blocked_at=select_candidates
-  participating: H1, H2, H3
-  reason: No eligible hospital: required ICU capacity is unavailable.
-manual payload == JSON payload: same input, workflow and outcome after same approval action
-state isolation: unavailable → awaiting_approval → approved → unavailable
-```
-
-The detailed expected/actual output is also in [`docs/task1_healthcare_review_log.txt`](docs/task1_healthcare_review_log.txt). The review log and scenario test suite are the current result evidence. The interface is locally runnable if Management also wants screenshots. Malformed-upload behavior is implemented in the interface: a malformed `.json` displays an error while preserving the current values and result; a valid scenario can then be loaded.
-
-### Verification recorded for this revision
-
-| Check | Actual result |
-|---|---|
-| Healthcare scenario and full-workflow integration tests | `16 passed` (0.78 s) |
-| Success case before reviewer action | `awaiting_approval`; H5 waits at `prepare` |
-| Success case after **Approve preparation** | `success`; H5 records the simulated approval in memory; no dispatch |
-| ICU-unavailable case | `unavailable`; H3 stops at `select_candidates` because ICU capacity is insufficient |
-| Manual input vs JSON playback | Same payload, workflow, and decision for equivalent inputs |
-| Scenario order/reset check | `unavailable → awaiting_approval → success → unavailable` |
-| Malformed JSON recovery | Error shown; previous scenario state/result preserved; valid JSON remains loadable |
-
-On 2026-12-19, the team ran the full suite twice from its complete Windows checkout: `978 passed in 25.60s`, then `978 passed in 25.51s`. Those runs preceded the later Task 2 dashboard wording change. The focused scenario suite run in the review workspace was `16 passed`; its environment emitted one AnyIO/Pytest deprecation warning, which did not fail a test. Re-run the frontend build after the dashboard wording change before treating that UI revision as verified.
-
-## Verify
+From the repository root:
 
 ```powershell
-.\.venv\Scripts\python.exe -m pip install pytest httpx
-.\.venv\Scripts\python.exe -m pytest tests/test_healthcare_scenario_review.py tests/test_full_workflow_integration.py -q
-.\.venv\Scripts\python.exe -m pytest tests -q
-cd frontend
-npm run test:scenarios
-npm run build
+.\.venv\Scripts\python.exe -m pytest -q
 ```
 
-The runner pins synthetic timestamps and mock evidence. It is a workflow demonstration, not a clinical validation or live emergency dispatch service.
+### Hub Simulation
 
-## GitHub submission status
+Open the Integration page in the frontend and select **Run backend replay**.
 
-The healthcare scenario review and Task 2 dashboard clarification have been pushed and merged. GitHub showed PR #13 merged to `main`, with abbreviated main commit `f320130`. The repository is public, so Management can read it. To record the full current SHA after pulling `main`, run `git pull origin main` followed by `git rev-parse HEAD` from the repository root.
+The replay validates prerecorded integration messages without sending requests to the real Hub.
 
-Member-specific contribution links remain to be added when the team has collected them. The repository contains synthetic partner fixtures only; include an actual partner message only if the team received one.
+## ✅ Task 1 — System Foundation
 
+- [x] Frontend foundation
+- [x] Backend foundation
+- [x] PostgreSQL database structure
+- [x] Synthetic and mock data
+- [x] Internal data contracts
+- [x] Frontend and backend connectivity
+- [x] Hub Adapter foundation
+- [x] Integration fixture replay
+- [x] LangGraph foundation
+- [x] GitHub repository
+- [ ] Complete individual agent implementations
+- [ ] End-to-end agent orchestration
+- [ ] Live cross-sector integration
+
+## 📖 Documentation
+
+- [Getting Started](START_HERE.md)
+- [Task 1 Handoff](TASK1_HANDOFF.md)
+- [Team Setup](TEAM_SETUP.md)
+- [Data Contracts](CONTRACTS_README.md)
+- [Hub Adapter](HUB_UPDATE_README.md)
+
+## 👥 Development Team
+
+Smart City Project — Healthcare Sector
+
+Each team member is responsible for implementing and testing their assigned AI agent.
+
+## ⚠️ Disclaimer
+
+This is an academic simulation project. It does not provide real medical diagnosis, clinical decisions, emergency dispatch or live healthcare services.
+
+---
+
+**MedCity AI | Intelligent Healthcare Coordination**
+
+---
+
+## Task 1 scenario review and test evidence
+
+The healthcare review scenario uses a fixed synthetic clock (`2026-12-05T10:42:00+02:00`) and the same workflow for manual entry and JSON playback. The success case reaches H5 and waits for explicit reviewer approval; after approval, H5 records an in-memory simulated approval. The unavailable case stops at H3 because required ICU capacity is unavailable. No real ambulance dispatch, hospital reservation, or external handover is performed. Detailed expected and actual results are in `docs/task1_healthcare_review_log.txt`.
+
+On 2026-12-19, the team ran the complete Windows test suite twice: **978 passed in 25.60 seconds**, then **978 passed in 25.51 seconds**. These runs were before the small Task 2 dashboard wording change. After that UI update, run `cd frontend; npm run build` to verify the final frontend revision.
+
+Malformed JSON is rejected in the interface while preserving the existing scenario and result; a valid scenario can then be loaded. The scenario tests also cover manual/JSON parity and running both outcomes in either order.
 
 ## Task 2 integration status
 
-The local healthcare scenario runner invokes the LangGraph workflow with explicit per-run H1–H5 bindings and synthetic fixtures. The integration dashboard distinguishes that runnable scenario from the separate default workflow scaffold; `Scaffold` in the dashboard does not mean the review scenario failed to execute.
+The local scenario runner binds H1–H5 to LangGraph per run using synthetic fixtures. The Hub adapter validates Protocol V3.0 envelopes and replays local fixtures. The Hub is not live-connected in this submission: no verified Hub test URL, API key, enabled relationship set, or real partner response was available. The current integration demonstration does not send messages externally.
 
-The Hub adapter validates Protocol V3.0 envelopes, replays prerecorded fixtures, and exposes explicit register/send/poll routes behind configuration and authorization checks. In the submitted demo, the Hub is **not connected**: there is no verified Hub URL, API key, enabled relationship set, or live partner response. No message is sent externally. Cross-sector interoperability is therefore verified only against local schemas and fixtures, not against partner services.
+Before claiming live cross-sector integration, obtain the Hub test endpoint and enabled relationships from the Integration team, configure secrets outside Git, and verify real registration, request/response, timeout, duplicate, and recovery behavior. Preserve the partner's actual ACK/result as review evidence if received.
 
-Before claiming live Task 2 integration, configure credentials outside source control, obtain the Hub test endpoint and enabled relationship IDs from the Integration team, then verify registration, one permitted request/response per required relationship, timeout/retry behavior, duplicate handling, and recovery after restart. Record the partner team’s actual ACK/result and timestamp in the integration evidence. Do not commit API keys or tokens.
+The GitHub repository is public and PR #13 was merged to `main`. Capture the full current commit for the final submission with `git rev-parse HEAD` after `git pull origin main`. Member contribution links are to be added when the team has collected them.
+"
