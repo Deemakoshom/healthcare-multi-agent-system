@@ -270,3 +270,27 @@ This is an academic simulation project using synthetic data. It does not provide
 ---
 
 **MedCity AI | Intelligent Healthcare Coordination**
+
+
+# Team Contributions — Task Work Evidence
+
+## Deemakoshom
+- H2 Hospital Monitoring: https://github.com/Deemakoshom/healthcare-multi-agent-system/commit/6cd529cce5d0731e9c02035ed0046eccaf259152
+- H3 Hospital Recommendation V0.7: https://github.com/Deemakoshom/healthcare-multi-agent-system/commit/b16fde5cfef3da2fb1bce21b087cd1e85781378a
+- H3 integration and reliability tests: https://github.com/Deemakoshom/healthcare-multi-agent-system/commit/2a512150a7fc37a63180fdb188ac532768fcd4fb
+- Task 1 healthcare scenario review implementation: https://github.com/Deemakoshom/healthcare-multi-agent-system/commit/4c5d175a8c4ac4570e527f133d5415e95f01a120
+
+## 211165-design
+- H1 hybrid AI intake implementation: https://github.com/Deemakoshom/healthcare-multi-agent-system/commit/799d89ebf28558b07ac27c42dc7b1429ce2c4292
+- H1 deterministic integration test fix: https://github.com/Deemakoshom/healthcare-multi-agent-system/commit/afcfd15302e3b172e0648bbe111aa794332a5833
+
+## Islam-awad8
+- H4 ambulance planning and mock integration tests: https://github.com/Deemakoshom/healthcare-multi-agent-system/commit/a9d62522755b3738c2fcf8e644eec489ae8963c5
+- H4 agent refactor: https://github.com/Deemakoshom/healthcare-multi-agent-system/commit/e24a14b853c26011ae0082e68b426c192e0c2634
+- H4 adaptive integration: https://github.com/Deemakoshom/healthcare-multi-agent-system/commit/079bc7c9f6f89c6f9bb7147a1090b00cd723ecad
+- H4 scenario evaluation and decision display: https://github.com/Deemakoshom/healthcare-multi-agent-system/commit/3190afbca55316ebf5ab03658252970e567009ec
+
+## 237102-lang
+- H5 preparation and handover implementation: https://github.com/Deemakoshom/healthcare-multi-agent-system/commit/a309f8a2fac39cb9ca51bb0faf162298efcef684
+- H5 follow-up implementation: https://github.com/Deemakoshom/healthcare-multi-agent-system/commit/fa72f77eb9052d29fbd37d7b7ac797b67542a788
+
