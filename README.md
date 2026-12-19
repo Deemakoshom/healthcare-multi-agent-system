@@ -116,3 +116,12 @@ git remote -v
 ```
 
 Copy the resulting full SHA and repository URL into the submission message. If the repository is private, grant Management read access in GitHub. Member contribution links and any real partner message can be added tomorrow; the archive contains only synthetic partner examples in `mock_integrations/transportation_routes.json` and `mock_integrations/phase1_expected_trace.json`, not a real partner message.
+
+
+## Task 2 integration status
+
+The local healthcare scenario runner invokes the LangGraph workflow with explicit per-run H1–H5 bindings and synthetic fixtures. The integration dashboard distinguishes that runnable scenario from the separate default workflow scaffold; `Scaffold` in the dashboard does not mean the review scenario failed to execute.
+
+The Hub adapter validates Protocol V3.0 envelopes, replays prerecorded fixtures, and exposes explicit register/send/poll routes behind configuration and authorization checks. In the submitted demo, the Hub is **not connected**: there is no verified Hub URL, API key, enabled relationship set, or live partner response. No message is sent externally. Cross-sector interoperability is therefore verified only against local schemas and fixtures, not against partner services.
+
+Before claiming live Task 2 integration, configure credentials outside source control, obtain the Hub test endpoint and enabled relationship IDs from the Integration team, then verify registration, one permitted request/response per required relationship, timeout/retry behavior, duplicate handling, and recovery after restart. Record the partner team’s actual ACK/result and timestamp in the integration evidence. Do not commit API keys or tokens.
