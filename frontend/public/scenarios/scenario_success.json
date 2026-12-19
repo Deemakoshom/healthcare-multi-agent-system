@@ -1,0 +1,13 @@
+{
+  "scenario_id": "SCN-medical-01",
+  "simulation_time": "2026-12-05T10:42:00+02:00",
+  "patient_count": 2,
+  "critical_count": 1,
+  "care_needs": [
+    "emergency_department",
+    "icu_bed",
+    "emergency_surgery"
+  ],
+  "icu_beds_available": 2,
+  "route_available": true
+}

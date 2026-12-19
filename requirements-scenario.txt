@@ -1,0 +1,7 @@
+# Minimal dependencies for the standalone synthetic scenario review API.
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+pydantic>=2.10,<3
+httpx>=0.28,<1
+jsonschema>=4.18,<5
+langgraph>=1.0,<2

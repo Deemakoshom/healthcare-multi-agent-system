@@ -101,13 +101,17 @@ def test_road_events():
 def test_reassessment():
     plan = reserve_transport(load_transport()).plan
 
-    context = plan.context.model_copy(update={
+    context = type(plan.context).model_validate({
+        **plan.context.model_dump(),
         "incident_id": "INC-20261205-0201",
         "correlation_id": "5e17df4a-f9fb-4273-ad74-fc20c7c244cf",
         "scenario_id": "SCN-road-medical"
     })
 
-    test_plan = plan.model_copy(update={"context": context})
+    test_plan = type(plan).model_validate({
+        **plan.model_dump(),
+        "context": context
+    })
     events = get_road_events(context)
 
     assert requires_reassessment(plan, events[0]) is False

@@ -1,11 +1,13 @@
 """Task 1 Hub foundation. Synthetic only; no automatic sends or dispatch."""
 import json
+import os
+import secrets
 from pathlib import Path
 from datetime import datetime
 from uuid import UUID
 import httpx
 from jsonschema import Draft202012Validator, FormatChecker
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG = {x['key']: x for x in json.loads((ROOT / 'contracts/hub_catalog_v3.json').read_text(encoding='utf-8'))}
@@ -118,7 +120,105 @@ class HubClient:
 
 @router.get('/status')
 def status():
-    return {'mode':'mock','simulated':True,'hub_connected':False,'contracts':len(CATALOG),'automatic_sending':False}
+    base_url = os.getenv('INTEGRATION_HUB_URL', '').strip()
+    api_key = os.getenv('INTEGRATION_HUB_API_KEY', '').strip()
+    control_token = os.getenv('INTEGRATION_HUB_CONTROL_TOKEN', '').strip()
+    send_enabled = os.getenv('INTEGRATION_HUB_SEND_ENABLED', 'false').strip().lower() == 'true'
+    relationships = sorted(filter(None, (x.strip() for x in os.getenv('INTEGRATION_HUB_RELATIONSHIPS', '').split(','))))
+    configured = bool(base_url and api_key and control_token and relationships)
+    return {
+        'mode': 'configured' if configured else 'mock',
+        'simulated': not configured or not send_enabled,
+        'hub_configured': configured,
+        'hub_connected': False,  # no network probe is performed by this endpoint
+        'connection_state': 'not_probed',
+        'contracts': len(CATALOG),
+        'enabled_relationships': relationships,
+        'live_sending_enabled': send_enabled,
+        'automatic_sending': False,
+    }
+
+
+def _require_control(authorization):
+    expected = os.getenv('INTEGRATION_HUB_CONTROL_TOKEN', '').strip()
+    if not expected:
+        raise HTTPException(503, detail='Hub control token is not configured')
+    supplied = authorization or ''
+    if not secrets.compare_digest(supplied, f'Bearer {expected}'):
+        raise HTTPException(401, detail='Invalid Hub control token')
+
+
+def _require_live_send():
+    if os.getenv('INTEGRATION_HUB_SEND_ENABLED', 'false').strip().lower() != 'true':
+        raise HTTPException(403, detail='Live Hub operations are disabled')
+
+
+def _make_client():
+    base_url = os.getenv('INTEGRATION_HUB_URL', '').strip()
+    api_key = os.getenv('INTEGRATION_HUB_API_KEY', '').strip()
+    relationships = set(filter(None, (x.strip() for x in os.getenv('INTEGRATION_HUB_RELATIONSHIPS', '').split(','))))
+    if not base_url or not api_key or not relationships:
+        raise HTTPException(503, detail='Hub URL, API key and enabled relationships are required')
+    healthcare_relationships = {
+        contract['rid'] for contract in CATALOG.values()
+        if contract['source_agent_id'].startswith('healthcare.')
+        or contract['target_agent_id'].startswith('healthcare.')
+    }
+    if not relationships <= healthcare_relationships:
+        raise HTTPException(503, detail='Enabled relationships include a non-Healthcare R-ID')
+    try:
+        return HubClient(base_url, api_key, relationships)
+    except (ValueError, TypeError, httpx.InvalidURL) as exc:
+        raise HTTPException(503, detail=f'Invalid Hub configuration: {exc}') from exc
+
+
+@router.post('/register')
+def register_agent(data: dict, authorization: str | None = Header(default=None)):
+    _require_control(authorization)
+    _require_live_send()
+    if not isinstance(data, dict) or not all(
+        isinstance(data.get(key), str) and data[key].strip()
+        for key in ('agent_id', 'display_name', 'role')
+    ):
+        raise HTTPException(400, detail='agent_id, display_name and role are required')
+    client = _make_client()
+    try:
+        return client.register(data.get('agent_id'), data.get('display_name'), data.get('role'))
+    except (ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, detail='Hub registration request failed') from exc
+    finally:
+        client.close()
+
+
+@router.post('/send')
+def send_message(message: dict, authorization: str | None = Header(default=None)):
+    _require_control(authorization)
+    _require_live_send()
+    client = _make_client()
+    try:
+        return client.send(message)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, detail='Hub send request failed') from exc
+    finally:
+        client.close()
+
+
+@router.get('/poll')
+def poll_messages(cursor: str = '0', authorization: str | None = Header(default=None)):
+    _require_control(authorization)
+    client = _make_client()
+    try:
+        return client.poll(cursor)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+    except httpx.HTTPError as exc:
+        raise HTTPException(502, detail='Hub poll request failed') from exc
+    finally:
+        client.close()
 
 
 @router.post('/validate')
