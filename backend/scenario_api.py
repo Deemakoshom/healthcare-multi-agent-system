@@ -3,8 +3,10 @@ from datetime import datetime
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictInt, model_validator
+from sqlalchemy.exc import SQLAlchemyError
 
 from backend.scenario_runner import run_healthcare_scenario
+from backend.scenario_store import list_scenario_runs, persist_scenario_result
 
 app = FastAPI(title="MedCity Healthcare Scenario Review", version="1.0.0")
 FIXED_SCENARIO_ID = "SCN-medical-01"
@@ -21,6 +23,7 @@ class HealthcareScenarioRequest(BaseModel):
     icu_beds_available: StrictInt = Field(ge=0, le=6)
     route_available: StrictBool
     human_approval: StrictBool = False
+    run_id: str | None = Field(default=None, min_length=36, max_length=36)
 
     @model_validator(mode="after")
     def validate_scenario(self):
@@ -46,12 +49,49 @@ class HealthcareScenarioRequest(BaseModel):
 
 @app.get("/health")
 def health():
-    return {"status": "ready", "simulated": True, "external_sending": False}
+    try:
+        list_scenario_runs(1)
+        return {"status": "ready", "database": "connected", "database_persistence": True,
+                "simulated": True, "external_sending": False}
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail=(
+            "Scenario database unavailable. Configure backend/.env and apply "
+            "migrations/004_healthcare_scenario_runs.sql."
+        )) from exc
+
+
+@app.get("/scenarios/healthcare/runs")
+def get_scenario_runs(limit: int = 20):
+    if not 1 <= limit <= 100:
+        raise HTTPException(status_code=422, detail="limit must be between 1 and 100")
+    try:
+        return {"runs": list_scenario_runs(limit), "persisted": True}
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail=(
+            "Scenario database unavailable. Configure backend/.env and apply "
+            "migrations/004_healthcare_scenario_runs.sql."
+        )) from exc
 
 
 @app.post("/scenarios/healthcare/run")
 def run_scenario(request: HealthcareScenarioRequest):
     try:
-        return run_healthcare_scenario(request.model_dump(mode="json"))
+        if request.human_approval and not request.run_id:
+            raise HTTPException(status_code=409, detail="Approval requires the pending run_id returned by the first H5 review.")
+        if not request.human_approval and request.run_id:
+            raise HTTPException(status_code=422, detail="run_id is only valid when recording the pending H5 approval.")
+        payload = request.model_dump(mode="json", exclude={"run_id"})
+        result = run_healthcare_scenario(payload)
+        saved_id = persist_scenario_result(result, request.run_id)
+        result["run_id"] = saved_id
+        result["persisted"] = True
+        return result
+    except LookupError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except SQLAlchemyError as exc:
+        raise HTTPException(status_code=503, detail=(
+            "Scenario result was not saved. Configure backend/.env and apply "
+            "migrations/004_healthcare_scenario_runs.sql."
+        )) from exc
     except (ValueError, KeyError, TypeError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

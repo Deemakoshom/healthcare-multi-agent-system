@@ -298,8 +298,9 @@ def get_integration():
 
 
 # Task 1: local Hub foundation routes (no automatic network calls)
-from backend.hub_adapter import router as hub_router
+from backend.hub_adapter import router as hub_router, webhook_router as hub_webhook_router
 app.include_router(hub_router)
+app.include_router(hub_webhook_router)
 
 
 @app.get('/workflow/status')

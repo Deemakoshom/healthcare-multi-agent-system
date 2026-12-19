@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { applyScenarioFile, DEFAULT_SCENARIO_INPUT, validateScenarioInput } from './healthcareScenarioInput.js';
 
 export default function HealthcareScenarioLab({ request }) {
@@ -7,6 +7,20 @@ export default function HealthcareScenarioLab({ request }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [fileName, setFileName] = useState('');
+  const [savedRuns, setSavedRuns] = useState([]);
+  const [historyError, setHistoryError] = useState('');
+
+  async function refreshSavedRuns() {
+    try {
+      const response = await request('scenarios/healthcare/runs?limit=10');
+      setSavedRuns(response.runs || []);
+      setHistoryError('');
+    } catch (err) {
+      setHistoryError(err.message || 'Could not load saved scenario history.');
+    }
+  }
+
+  useEffect(() => { refreshSavedRuns(); }, []);
 
   function setField(key, value) { setInput(current => ({ ...current, [key]: value })); setResult(null); }
 
@@ -25,10 +39,11 @@ export default function HealthcareScenarioLab({ request }) {
     e?.preventDefault();
     setBusy(true); setError('');
     try {
-      const payload = { ...validateScenarioInput(input), human_approval: approve };
+      const payload = { ...validateScenarioInput(input), human_approval: approve, ...(approve && result?.run_id ? { run_id: result.run_id } : {}) };
       const response = await request('scenarios/healthcare/run', 'POST', undefined, payload);
-      if (response.simulated !== true || response.persisted !== false || !Array.isArray(response.participating_agents) || !response.outcome) throw new Error('Unexpected scenario response.');
+      if (response.simulated !== true || response.persisted !== true || !response.run_id || !Array.isArray(response.participating_agents) || !response.outcome) throw new Error('Scenario response did not confirm database persistence.');
       setResult(response);
+      await refreshSavedRuns();
     } catch (err) { setError(err.message || 'Scenario could not run.'); }
     finally { setBusy(false); }
   }
@@ -43,8 +58,20 @@ export default function HealthcareScenarioLab({ request }) {
     setResult(null);
   }
 
+  function showSavedRun(run) {
+    const { human_approval, ...savedInput } = run.input;
+    setInput(savedInput);
+    setResult({
+      simulated: run.simulated, persisted: run.persisted, external_sending: run.external_sending,
+      simulation_time: run.simulation_time, input: run.input,
+      participating_agents: run.participating_agents, workflow: run.workflow_result,
+      outcome: run.outcome, reason: run.reason, run_id: run.run_id,
+      approval_action: run.approval_action,
+    });
+  }
+
   return <section className="panel healthcare-scenario" aria-labelledby="healthcare-scenario-title">
-    <header className="panel-head"><div><h2 id="healthcare-scenario-title">Healthcare scenario · H1–H5</h2><p>Same stateless workflow for manual inputs and JSON playback · fixed synthetic clock · H5 requires an explicit reviewer action · no real dispatch</p></div><span className="tag teal">Review replay</span></header>
+    <header className="panel-head"><div><h2 id="healthcare-scenario-title">Healthcare scenario · H1–H5</h2><p>Manual entry and JSON playback use the same workflow · fixed synthetic clock · results and H5 approval are saved in PostgreSQL · no real dispatch</p></div><span className="tag teal">Review replay</span></header>
     <div className="scenario-callout"><strong>Scenario pair</strong><span>Both cases use the same medical incident. Only ICU availability changes: 2 beds for success, 0 for unavailable.</span></div>
     <div className="scenario-actions"><label className="secondary scenario-upload">Load JSON file<input type="file" accept=".json,application/json" onChange={e => { loadFile(e.target.files?.[0]); e.target.value = ''; }}/></label><span>{fileName || 'No file loaded · enter manually or choose a scenario JSON'}</span><a href="/scenarios/scenario_success.json" download>Success JSON</a><a href="/scenarios/scenario_unavailable.json" download>Unavailable JSON</a></div>
     <form onSubmit={run}>
@@ -67,7 +94,12 @@ export default function HealthcareScenarioLab({ request }) {
       <details><summary>Inspect complete workflow result</summary><pre className="json">{JSON.stringify(result.workflow, null, 2)}</pre></details>
       {result.outcome === 'awaiting_approval' && <div className="scenario-approval" role="group" aria-label="Human preparation approval"><div><strong>Reviewer approval required</strong><span>H5 has checked the plan and evidence. Approve it explicitly to continue to the approved preparation state.</span></div><button className="primary" type="button" disabled={busy} onClick={approvePreparation}>{busy ? 'Recording…' : 'Approve preparation'}</button></div>}
       {result.approval_action?.approved && <p className="scenario-approval-record" role="status">Manual simulated approval recorded by {result.approval_action.actor} · Ref {result.approval_action.approval_ref} · {result.approval_action.recorded_at}</p>}
-      <p className="scenario-disclaimer">Synthetic replay · in-memory workflow · the reviewer must approve H5 preparation · no reservation or dispatch is sent externally.</p>
+      <p className="scenario-disclaimer">Synthetic replay · saved in PostgreSQL for review · reset clears the form only and keeps the audit record · no reservation or dispatch is sent externally.</p>
+      <p className="scenario-approval-record">Database record · {result.run_id}</p>
     </div>}
+    <details className="scenario-history"><summary>Saved scenario history ({savedRuns.length})</summary>
+      {historyError && <p className="h3-error" role="alert">{historyError}</p>}
+      {savedRuns.length === 0 ? <p className="scenario-disclaimer">No saved runs yet.</p> : <ol>{savedRuns.map(run => <li key={run.run_id}><button type="button" className="link" onClick={() => showSavedRun(run)}>{run.outcome.toUpperCase()} · {run.simulation_time} · {run.run_id}</button></li>)}</ol>}
+    </details>
   </section>;
 }

@@ -18,21 +18,76 @@ from backend.workflows.graph import Binding, build_graph
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "contracts" / "examples"
+MOCK_INTEGRATIONS = ROOT / "mock_integrations"
 
 
 def _json(name):
     return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
 
 
-def run_healthcare_scenario(payload: dict) -> dict:
+class _InboundReservationFixture:
+    """Bind the local ambulance reservation fixture to this inbound run context."""
+    def __init__(self, context):
+        self.context = context
+        self.request = None
+        self._trace = json.loads((MOCK_INTEGRATIONS / "phase1_expected_trace.json").read_text(encoding="utf-8"))
+        capacity_rows = json.loads((MOCK_INTEGRATIONS / "ambulance_capacity.json").read_text(encoding="utf-8"))
+        binding_rows = json.loads((MOCK_INTEGRATIONS / "h4_reservation_bindings.json").read_text(encoding="utf-8"))
+        self._capacity = capacity_rows[0] if isinstance(capacity_rows, list) and capacity_rows else capacity_rows
+        self._binding = binding_rows[0] if isinstance(binding_rows, list) and binding_rows else binding_rows
+
+    def _contextualize(self, rows):
+        result = deepcopy(rows)
+        for row in result:
+            row["incident_id"] = self.context.incident_id
+            row["correlation_id"] = str(self.context.correlation_id)
+            row["scenario_id"] = self.context.scenario_id
+            row["timestamp"] = self.context.test_clock.isoformat()
+        return result
+
+    def reservation_messages(self):
+        rows = [m for m in self._trace if m.get("payload", {}).get("task_type") == "emergency.resource.reserve"]
+        return self._contextualize(rows)
+
+    def capacities(self):
+        if self.request is None:
+            return []
+        result = deepcopy(self._capacity)
+        result.update({
+            "incident_id": self.context.incident_id,
+            "correlation_id": str(self.context.correlation_id),
+            "scenario_id": self.context.scenario_id,
+            "observed_at": self.context.test_clock.isoformat(),
+            "confirmation_message_id": "14fe1200-93f2-4a4d-a14b-230e9f918e64",
+        })
+        return [result]
+
+    def reservation_bindings(self):
+        if self.request is None:
+            return []
+        result = deepcopy(self._binding)
+        result["request"] = self.request.model_dump(mode="json")
+        return [result]
+
+    def route_messages(self):
+        return []
+
+    def road_events(self):
+        return []
+
+
+def run_healthcare_scenario(payload: dict, source_event: dict | None = None) -> dict:
     """Run a fixed-clock synthetic emergency scenario through the actual graph.
 
-    The payload is validated by the API model before entry. H1 persistence is
-    bypassed for this review path; no database, Hub, dispatch, or external I/O.
+    The payload is validated by the API model before entry. This pure graph
+    runner performs no database, Hub, dispatch, or external I/O; scenario_api
+    persists the returned evidence after successful completion.
     """
+    source_event = source_event or {}
+    event_payload = source_event.get("payload", {})
     context_data = {
-        "incident_id": "INC-20261205-0001",
-        "correlation_id": "b9f9dfbc-d9b0-4539-8549-991651f6800b",
+        "incident_id": source_event.get("incident_id", "INC-20261205-0001"),
+        "correlation_id": source_event.get("correlation_id", "b9f9dfbc-d9b0-4539-8549-991651f6800b"),
         "scenario_id": payload["scenario_id"],
         "test_clock": payload["simulation_time"],
         "simulated": True,
@@ -40,15 +95,15 @@ def run_healthcare_scenario(payload: dict) -> dict:
     context = Context.model_validate(context_data)
     incident = Incident.model_validate({
         "context": context.model_dump(mode="json"),
-        "location": {"lat": 31.529, "lon": 35.098},
-        "category": "medical_emergency",
-        "observed_at": payload["simulation_time"],
-        "source_kind": "synthetic_professional_assessment",
-        "reliability": 1.0,
+        "location": source_event.get("location", {"lat": 31.529, "lon": 35.098}),
+        "category": event_payload.get("category", "medical_emergency"),
+        "observed_at": event_payload.get("observed_at", payload["simulation_time"]),
+        "source_kind": event_payload.get("source_kind", "synthetic_professional_assessment"),
+        "reliability": event_payload.get("reliability", 1.0),
         "patient_count": payload["patient_count"],
         "critical_count": payload["critical_count"],
         "care_needs": payload["care_needs"],
-        "source_ref": "LOCAL-REVIEW-INCIDENT-01",
+        "source_ref": source_event.get("message_id", "LOCAL-REVIEW-INCIDENT-01"),
         "report_text": None,
     })
 
@@ -69,10 +124,32 @@ def run_healthcare_scenario(payload: dict) -> dict:
 
     def build_candidates(state):
         data = deepcopy(candidate_fixture)
-        data["requirements"] = state["medical_requirements"]
+        requirements = state["medical_requirements"]
+        data["requirements"] = requirements
         data["snapshots"] = deepcopy(state["ranking_inputs"]["snapshots"])
         data["now"] = payload["simulation_time"]
+        # The static candidate fixture describes the original three-need demo.
+        # Rebuild its single patient group from the actual incident so inbound
+        # events with a different care_needs set pass the contract consistently.
+        needs = set(requirements["care_needs"])
+        patients = requirements["patient_count"]
+        critical = requirements["critical_count"]
+        demand = {"general_bed": patients}
+        if "icu_bed" in needs:
+            demand["icu_bed"] = max(1, critical)
+        if "emergency_surgery" in needs:
+            demand["operating_room"] = 1
+        message_ref = source_event.get("message_id", "LOCAL-REVIEW-INCIDENT-01")
+        data["groups"] = [{
+            "group_id": f"GROUP-{message_ref}",
+            "patient_count": patients,
+            "care_needs": list(requirements["care_needs"]),
+            "resource_demand": demand,
+            "source_ref": message_ref,
+        }]
         return data
+
+    reservation_provider = _InboundReservationFixture(context)
 
     route_fixture = _json("h4_route_output.json")
     def route_runner(candidate_set):
@@ -104,7 +181,9 @@ def run_healthcare_scenario(payload: dict) -> dict:
             "resource_demand": allocation.resource_demand,
             "route": route.model_dump(mode="json"),
         })
-        return data
+        request = TransportRequest.model_validate(data)
+        reservation_provider.request = request
+        return request.model_dump(mode="json")
 
     def fleet_for(request):
         option = FleetOption(
@@ -118,12 +197,34 @@ def run_healthcare_scenario(payload: dict) -> dict:
             road_state_version=request.route.road_state_version, options=[option],
         )
 
-    h4 = h4_bindings(build_transport, current_road_state_version=1, read_fleet=fleet_for)
+    h4 = h4_bindings(build_transport, current_road_state_version=1, read_fleet=fleet_for,
+                     provider=reservation_provider)
 
     def build_preparation(state):
         data = _json("h5_input.json")
         data["plan"] = state["transport_result"]["plan"]
         plan = data["plan"]
+        # The H5 example contains a reception and approval for the original
+        # local demo incident. Rebind that synthetic evidence to this run and
+        # to the actual care needs selected by H1-H4; otherwise H5 correctly
+        # rejects it as belonging to a different incident or confirming the
+        # wrong services.
+        event_ref = source_event.get("message_id", "LOCAL-REVIEW-INCIDENT-01")
+        response_id = f"RESP-{event_ref}"
+        reception = data["reception"]
+        reception.update({
+            "source_ref": f"LOCAL-RECEPTION-{event_ref}",
+            "observed_at": payload["simulation_time"],
+            "valid_until": plan["valid_until"],
+            "incident_id": plan["context"]["incident_id"],
+            "facility_id": plan["facility_id"],
+            "plan_id": plan["plan_id"],
+            "plan_version": plan["plan_version"],
+            "response_id": response_id,
+            "status": "confirmed",
+            "confirmed_needs": list(plan["care_needs"]),
+            "confirmed_patient_count": plan["patient_count"],
+        })
         data["current_snapshot"] = deepcopy(next(
             s for s in state["ranking_inputs"]["snapshots"]
             if s["facility_id"] == plan["facility_id"]
@@ -135,9 +236,15 @@ def run_healthcare_scenario(payload: dict) -> dict:
         else:
             approval = data["approval"]
             approval.update({
-                "approval_ref": "APR-REVIEWER-CLICK-01",
+                "plan_id": plan["plan_id"],
+                "plan_version": plan["plan_version"],
+                "incident_id": plan["context"]["incident_id"],
+                "facility_id": plan["facility_id"],
+                "response_id": response_id,
+                "approval_ref": f"APR-REVIEWER-CLICK-{event_ref}",
                 "approved": True,
                 "approved_at": payload["simulation_time"],
+                "valid_until": plan["valid_until"],
             })
         return data
 

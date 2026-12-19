@@ -1,9 +1,11 @@
 import json
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
+import backend.scenario_api as scenario_api
 from backend.scenario_api import app
 from backend.scenario_runner import run_healthcare_scenario
 
@@ -13,6 +15,30 @@ PUBLIC = ROOT / "frontend" / "public" / "scenarios"
 
 def load_case(name):
     return json.loads((PUBLIC / name).read_text(encoding="utf-8"))
+
+
+@pytest.fixture(autouse=True)
+def isolated_scenario_store(monkeypatch):
+    records = {}
+
+    def persist(result, run_id=None):
+        if run_id:
+            if run_id not in records or records[run_id]["outcome"] != "awaiting_approval":
+                raise LookupError("No pending H5 review run exists for this approval.")
+            saved_input = dict(records[run_id]["input"])
+            approved_input = dict(result["input"])
+            saved_input.pop("human_approval", None)
+            approved_input.pop("human_approval", None)
+            if saved_input != approved_input:
+                raise LookupError("Approval inputs do not match the original pending run.")
+            chosen = run_id
+        else:
+            chosen = str(uuid4())
+        records[chosen] = {**result, "run_id": chosen, "persisted": True}
+        return chosen
+
+    monkeypatch.setattr(scenario_api, "persist_scenario_result", persist)
+    monkeypatch.setattr(scenario_api, "list_scenario_runs", lambda limit=20: list(records.values())[:limit])
 
 
 def test_success_case_waits_for_explicit_reviewer_approval():
@@ -67,6 +93,7 @@ def test_manual_payload_and_json_payload_use_same_api_workflow():
     assert via_file["outcome"] == via_manual["outcome"] == "awaiting_approval"
     assert via_file["reason"] == via_manual["reason"]
     assert via_file["workflow"] == via_manual["workflow"]
+    assert via_file["persisted"] is via_manual["persisted"] is True
 
 
 def test_api_rejects_invalid_payload():
@@ -82,12 +109,18 @@ def test_http_endpoint_runs_success_case():
     response = client.post("/scenarios/healthcare/run", json=load_case("scenario_success.json"))
     assert response.status_code == 200
     assert response.json()["outcome"] == "awaiting_approval"
+    assert response.json()["persisted"] is True
+    assert response.json()["run_id"]
 
 
 def test_http_endpoint_records_manual_approval_action():
     client = TestClient(app)
-    payload = {**load_case("scenario_success.json"), "human_approval": True}
+    pending = client.post("/scenarios/healthcare/run", json=load_case("scenario_success.json"))
+    payload = {**load_case("scenario_success.json"), "human_approval": True,
+               "run_id": pending.json()["run_id"]}
     response = client.post("/scenarios/healthcare/run", json=payload)
     assert response.status_code == 200
     assert response.json()["workflow"]["preparation_result"]["state"] == "approved"
     assert response.json()["approval_action"]["approved"] is True
+    assert response.json()["run_id"] == pending.json()["run_id"]
+    assert response.json()["persisted"] is True

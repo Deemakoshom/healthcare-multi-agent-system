@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CATALOG = {x['key']: x for x in json.loads((ROOT / 'contracts/hub_catalog_v3.json').read_text(encoding='utf-8'))}
 REASONS = {'INVALID_INPUT','NO_ROUTE','STALE_DATA','SERVICE_UNAVAILABLE','CONFLICT','APPROVAL_REQUIRED','REJECTED','TIMEOUT','INSUFFICIENT_CAPACITY'}
 router = APIRouter(prefix='/hub', tags=['Hub foundation'])
+webhook_router = APIRouter(tags=['Hub webhook'])
 
 
 def require(condition, message):
@@ -125,6 +126,8 @@ def status():
     control_token = os.getenv('INTEGRATION_HUB_CONTROL_TOKEN', '').strip()
     send_enabled = os.getenv('INTEGRATION_HUB_SEND_ENABLED', 'false').strip().lower() == 'true'
     relationships = sorted(filter(None, (x.strip() for x in os.getenv('INTEGRATION_HUB_RELATIONSHIPS', '').split(','))))
+    inbound_token = os.getenv('INTEGRATION_HUB_INBOUND_TOKEN', '').strip()
+    process_token = os.getenv('INTEGRATION_HUB_PROCESS_TOKEN', '').strip()
     configured = bool(base_url and api_key and control_token and relationships)
     return {
         'mode': 'configured' if configured else 'mock',
@@ -136,6 +139,12 @@ def status():
         'enabled_relationships': relationships,
         'live_sending_enabled': send_enabled,
         'automatic_sending': False,
+        'inbound_webhook_enabled': len(inbound_token) >= 32,
+        'inbound_webhook_path': '/v1/webhook',
+        'inbound_processing': 'manual_operator_action',
+        'automatic_inbound_processing': False,
+        'inbox_processing_enabled': len(process_token) >= 32,
+        'inbox_processing_path': '/hub/inbox/{message_id}/process',
     }
 
 
@@ -172,6 +181,33 @@ def _make_client():
         raise HTTPException(503, detail=f'Invalid Hub configuration: {exc}') from exc
 
 
+@webhook_router.post('/v1/webhook')
+def receive_hub_webhook(message: dict, x_hub_delivery_key: str | None = Header(default=None)):
+    """Durably accept an authenticated, synthetic v3 Hub event for Healthcare.
+
+    Acceptance only records the envelope. It does not run an agent, reserve a
+    resource, or trigger dispatch.
+    """
+    expected = os.getenv('INTEGRATION_HUB_INBOUND_TOKEN', '').strip()
+    if len(expected) < 32:
+        raise HTTPException(503, detail='Hub inbound delivery key is not configured')
+    if not x_hub_delivery_key or not secrets.compare_digest(x_hub_delivery_key, expected):
+        raise HTTPException(401, detail='Invalid Hub inbound delivery key')
+    try:
+        from backend.hub_inbox import receive_inbound_message
+        return receive_inbound_message(message)
+    except ValueError as exc:
+        raise HTTPException(400, detail=str(exc)) from exc
+    except LookupError as exc:
+        raise HTTPException(409, detail=str(exc)) from exc
+    except Exception as exc:
+        # Keep database/driver details out of the public response.
+        from sqlalchemy.exc import SQLAlchemyError
+        if isinstance(exc, SQLAlchemyError):
+            raise HTTPException(503, detail='Hub inbox database is unavailable') from exc
+        raise
+
+
 @router.post('/register')
 def register_agent(data: dict, authorization: str | None = Header(default=None)):
     _require_control(authorization)
@@ -205,6 +241,50 @@ def send_message(message: dict, authorization: str | None = Header(default=None)
         raise HTTPException(502, detail='Hub send request failed') from exc
     finally:
         client.close()
+
+
+@router.post('/inbox/{message_id}/process')
+def process_inbox_message(message_id: str, authorization: str | None = Header(default=None)):
+    """Explicitly run a stored synthetic emergency event through local H1-H5."""
+    expected = os.getenv('INTEGRATION_HUB_PROCESS_TOKEN', '').strip()
+    if len(expected) < 32:
+        raise HTTPException(503, detail='Inbox processing token is not configured')
+    if not authorization or not secrets.compare_digest(authorization, f'Bearer {expected}'):
+        raise HTTPException(401, detail='Invalid inbox processing token')
+    try:
+        from backend.hub_processor import process_emergency_message
+        return process_emergency_message(message_id)
+    except LookupError as exc:
+        raise HTTPException(404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, detail=str(exc)) from exc
+    except Exception as exc:
+        from sqlalchemy.exc import SQLAlchemyError
+        if isinstance(exc, SQLAlchemyError):
+            raise HTTPException(503, detail='Inbox processing database is unavailable') from exc
+        raise
+
+
+@router.post('/inbox/{message_id}/approve')
+def approve_inbox_preparation(message_id: str, authorization: str | None = Header(default=None)):
+    """Record a human approval for a pending synthetic H5 preparation only."""
+    expected = os.getenv('INTEGRATION_HUB_PROCESS_TOKEN', '').strip()
+    if len(expected) < 32:
+        raise HTTPException(503, detail='Inbox processing token is not configured')
+    if not authorization or not secrets.compare_digest(authorization, f'Bearer {expected}'):
+        raise HTTPException(401, detail='Invalid inbox processing token')
+    try:
+        from backend.hub_processor import approve_emergency_preparation
+        return approve_emergency_preparation(message_id)
+    except LookupError as exc:
+        raise HTTPException(409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, detail=str(exc)) from exc
+    except Exception as exc:
+        from sqlalchemy.exc import SQLAlchemyError
+        if isinstance(exc, SQLAlchemyError):
+            raise HTTPException(503, detail='Hub inbox database is unavailable') from exc
+        raise
 
 
 @router.get('/poll')
