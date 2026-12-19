@@ -38,6 +38,16 @@ The system includes a React dashboard, a FastAPI backend, PostgreSQL persistence
 | H4 | Ambulance Planning | Checks simulated routes and capacity and builds a transport plan. |
 | H5 | Preparation & Handover | Checks preparation evidence and waits for explicit reviewer approval. |
 
+### Agent Models and Algorithms
+
+| Agent | Models and algorithms |
+|---|---|
+| **H1 – Incident Intake and Assessment** | Uses the local **Qwen3:0.6b** language model through Ollama to extract incident details and care needs. Text rules verify the extracted claims, and Regex extraction is used as a fallback if the model is unavailable or returns invalid output. |
+| **H2 – Hospital Monitoring** | Forecasts bed occupancy with **Random Forest Regressor** and **HistGradientBoosting Regressor**, compared with last-value and 24-hour seasonal baselines; selects a forecast method using validation MAE. Uses **Isolation Forest** for anomaly detection. |
+| **H3 – Hospital Recommendation and Allocation** | Applies eligibility rules for capacity, readiness, power, and evidence freshness, then ranks hospitals using a weighted score (**70% ETA, 30% remaining capacity**). Its multi-group allocation module implements and compares **Greedy**, **Branch & Bound**, and **OR-Tools CP-SAT**, evaluating assignments by patients served, priority, and ETA. |
+| **H4 – Ambulance and Route Planning** | Rejects invalid or expired route evidence, then ranks routes using ETA and evidence validity (**70% ETA, 30% validity**). Ranks transport options using ETA, capacity fit, and evidence validity (**60%, 25%, 15%**). |
+| **H5 – Preparation and Handover** | Uses deterministic evidence checks and a finite-state machine to control preparation approval, dispatch-request, dispatch, and handover transitions. It does not use an LLM or machine-learning model. |
+
 The H1–H5 workflow has been run end-to-end with synthetic emergency scenarios. H5 approval records readiness for preparation; it does not dispatch an ambulance or perform a physical handover.
 
 ## 🏗️ System Architecture
@@ -130,8 +140,8 @@ The screenshots below are from the local review interface. The simulation clock 
 
 | Evidence | What it shows |
 |---|---|
-| ![Successful healthcare scenario result](docs/screenshots/scenario_success_result.webp) | The command center dashboard and synthetic project overview. The “API + DB connected” indicator is local app status; the screenshot does not indicate a live Smart City Hub connection. |
-| ![MedCity AI command center dashboard](docs/screenshots/command_center_dashboard.webp) |  The success JSON inputs and final `SUCCESS` result. The plan reached H5 preparation approval; this is a simulated approval and no ambulance dispatch was sent|
+| ![Successful healthcare scenario result](docs/screenshots/scenario_success_result.webp) | The success JSON inputs and final `SUCCESS` result. The plan reached H5 preparation approval; this is a simulated approval and no ambulance dispatch was sent. |
+| ![MedCity AI command center dashboard](docs/screenshots/command_center_dashboard.webp) | The command center dashboard and synthetic project overview. The “API + DB connected” indicator is local app status; the screenshot does not indicate a live Smart City Hub connection. |
 | ![Unavailable healthcare scenario result](docs/screenshots/scenario_unavailable_result.webp) | The unavailable JSON inputs (`icu_beds_available: 0`) and the reason: no eligible hospital because required ICU capacity is unavailable. |
 | ![Participating agents in the unavailable scenario](docs/screenshots/scenario_unavailable_agents.webp) | The unavailable case's participating agents: H1 validates the incident, H2 supplies the hospital snapshot, and H3 excludes `FAC-DEMO-01` for insufficient `icu_bed` capacity. H4 and H5 do not run after H3 finds no eligible facility. |
 | ![Smart City Hub contract catalog in the Integration Center](docs/screenshots/integration_contract_catalog.webp) | The Integration Center's contract catalog lists example partner contracts, directions, phases, and message types. The project uses a mock adapter; this catalog is documentation/UI evidence and does not mean a live Hub connection is active. |
@@ -204,7 +214,7 @@ Start the API:
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
 ```
 
-API documentation is available at `http://127.0.0.1:8000/docs`.
+Interactive API documentation (Swagger UI) is available at `http://127.0.0.1:8000/docs` while the backend is running locally.
 
 ### Frontend
 
