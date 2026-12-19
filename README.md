@@ -1,99 +1,239 @@
-# MedCity AI — Healthcare Multi-Agent System
+# 🏥 MedCity AI
+### Smart City Healthcare Multi-Agent System
 
-MedCity AI demonstrates how five healthcare agents coordinate around a synthetic emergency incident. The project includes a local H1–H5 workflow, PostgreSQL persistence for scenario evidence, and an authenticated inbound webhook for synthetic Integration Hub events.
+![Status](https://img.shields.io/badge/Status-Scenario_Review_Complete-teal)
+![Python](https://img.shields.io/badge/Python-Backend-blue)
+![React](https://img.shields.io/badge/React-Frontend-61DAFB)
+![Database](https://img.shields.io/badge/PostgreSQL-Database-336791)
+![LangGraph](https://img.shields.io/badge/LangGraph-Orchestration-green)
 
-All demonstrated records and partner responses are synthetic. The workflow does not contact a live Hub, reserve real resources, dispatch an ambulance, or perform a physical patient handover.
+![MedCity AI — ambulance arriving at the hospital](frontend/public/hospital-hero.webp)
 
-## Healthcare agents
+## 📌 Project Overview
 
-| Agent | Role in the workflow |
-|---|---|
-| H1 — Intake & Assessment | Validates the incident and structures patient needs. |
-| H2 — Hospital Monitoring | Supplies the current synthetic hospital capacity and readiness snapshot. |
-| H3 — Hospital Recommendation | Checks hospital eligibility and ranks suitable facilities. |
-| H4 — Ambulance Planning | Checks simulated routes and ambulance capacity and builds a transport plan. |
-| H5 — Preparation & Handover | Checks preparation evidence and waits for a reviewer’s explicit approval. |
+MedCity AI is a Smart City Healthcare Multi-Agent System designed to coordinate hospital resources, emergency incidents, hospital recommendations, ambulance planning, and patient preparation through five specialized healthcare agents.
 
-## Completed emergency scenarios
+The system includes a React dashboard, a FastAPI backend, PostgreSQL persistence, a LangGraph H1–H5 workflow, and an adapter for Smart City Hub v3.0 messages. The emergency workflow and the integration evidence documented here use synthetic data and local fixtures.
 
-The team ran the same synthetic emergency scenario with different ICU availability:
+## ✨ System Features
 
-| Scenario | Result | What the workflow demonstrated |
+- Interactive healthcare command center
+- Hospital capacity and resource monitoring
+- Emergency incident intake and assessment
+- AI agent activity monitoring
+- Hospital recommendation and ranking
+- Simulated ambulance route and capacity planning
+- Hospital preparation approval workflow
+- Cross-sector Integration Center
+- Synthetic scenario playback and saved run history
+- PostgreSQL persistence for scenario runs and inbound messages
+
+## 🤖 AI Agents
+
+| ID | Agent | Responsibility |
 |---|---|---|
-| Hospital available: 2 ICU beds | **Success after reviewer approval** | H1–H5 completed their review path. H5 first waited for approval; the reviewer approved preparation, and the approval was saved with the run. |
-| Hospital unavailable: 0 ICU beds | **Unavailable at H3** | H1 and H2 supplied the incident and hospital snapshot. H3 found no eligible hospital because the required ICU capacity was unavailable, so later stages did not run. |
+| H1 | Intake & Assessment | Validates an incident and structures medical requirements. |
+| H2 | Hospital Monitoring | Supplies the current synthetic hospital capacity and readiness snapshot. |
+| H3 | Hospital Recommendation | Checks hospital eligibility and ranks suitable facilities. |
+| H4 | Ambulance Planning | Checks simulated routes and capacity and builds a transport plan. |
+| H5 | Preparation & Handover | Checks preparation evidence and waits for explicit reviewer approval. |
 
-A separate inbound emergency event was accepted into the durable inbox and explicitly processed through the same synthetic healthcare workflow. The successful approved run is recorded as `f20cc11b-e620-49a5-8c8e-e21f20159e80`; its scenario run ID is `7e46f8d7-13f4-45db-8e1c-3af09281be39`. The saved result is `success`, with simulated reviewer approval. `simulated` was `true` and `external_sending` was `false`.
+The H1–H5 workflow has been run end-to-end with synthetic emergency scenarios. H5 approval records readiness for preparation; it does not dispatch an ambulance or perform a physical handover.
 
-### Saved approval result
+## 🏗️ System Architecture
 
-This pgAdmin result shows the successful outcome and the reviewer approval stored in PostgreSQL.
+```mermaid
+flowchart TD
+    UI[React Healthcare Dashboard] <--> API[FastAPI Backend]
+    API <--> DB[(PostgreSQL)]
+    API <--> LG[LangGraph Workflow]
+    LG --> H1[H1 Intake]
+    LG --> H2[H2 Monitoring]
+    LG --> H3[H3 Recommendation]
+    LG --> H4[H4 Ambulance Planning]
+    LG --> H5[H5 Preparation and Approval]
+    API <--> HA[Integration Hub Adapter]
+    HA -. Synthetic v3 events .-> HUB[Smart City Hub Interface]
+    HUB -. Partner contracts .-> E[Emergency]
+    HUB -. Partner contracts .-> T[Transportation]
+    HUB -. Partner contracts .-> P[Energy]
+    HUB -. Partner contracts .-> ED[Education]
+    HUB -. Partner contracts .-> W[Waste Management]
+```
 
-![Successful scenario outcome and saved approval in PostgreSQL](docs/screenshots/approved_scenario_database.webp)
+The locally demonstrated inbound flow accepts a synthetic Emergency incident, stores it in the Healthcare inbox, and processes it through the H1–H5 workflow when explicitly requested. Other sector relationships are represented by Hub contracts and local fixtures.
 
-## PostgreSQL tables
+## 💻 Technology Stack
 
-The Healthcare database contains these seven core tables, as shown in pgAdmin:
+| Layer | Technology |
+|---|---|
+| Frontend | React, Vite, CSS |
+| Backend | Python, FastAPI |
+| Database | PostgreSQL, SQLAlchemy |
+| Agent Orchestration | LangGraph |
+| Data Validation | Pydantic, JSON Schema |
+| Integration | REST APIs, HTTPX, Smart City Hub v3.0 contracts |
+| Testing | Pytest |
+| Version Control | Git & GitHub |
+
+## 📊 Synthetic Dataset
+
+| Dataset | Records in the project dataset |
+|---|---:|
+| Hospitals | 10 |
+| Hospital Resources | 60 |
+| Hospital Status | 10 |
+| Hospital History | 21,600 |
+| Hospital Responses | 200 |
+| Medical Waste | 100 |
+| Emergency Incidents | 200 |
+| Ambulances | 5 |
+
+All data is synthetic and intended for academic development and simulation.
+
+## 🗄️ PostgreSQL Database
+
+The Healthcare database contains the core tables below. The scenario and inbound event migrations add two persistence tables for the latest workflow:
 
 | Table | Purpose |
 |---|---|
-| `hospitals` | Hospital/facility records. |
-| `hospital_status` | Current hospital status and readiness. |
-| `hospital_resources` | Facility resource and capacity records. |
-| `hospital_responses` | Hospital response records. |
-| `hospital_history` | Historical hospital data. |
-| `h3_decision_audit` | H3 recommendation and decision audit records. |
+| `hospitals` | Hospital and facility records. |
+| `hospital_status` | Current facility status and readiness. |
+| `hospital_resources` | Hospital resource and capacity data. |
+| `hospital_responses` | Hospital responses to care and transport plans. |
+| `hospital_history` | Historical hospital status and resource records. |
+| `h3_decision_audit` | H3 eligibility and recommendation audit records. |
 | `medical_waste` | Medical-waste records. |
+| `healthcare_scenario_runs` | Scenario inputs, participating agents, workflow outputs, outcomes, approvals, and timestamps. |
+| `hub_inbox_messages` | Accepted synthetic Hub envelopes, processing status, and linked run IDs. |
 
-Two additional tables support the completed integration and scenario review:
+The screenshot shows the seven core project tables in pgAdmin. The two additional tables are created by `migrations/004_healthcare_scenario_runs.sql` and `migrations/005_hub_inbox.sql`.
 
-| Table | Purpose |
+![Healthcare database tables in pgAdmin](docs/screenshots/database_tables.webp)
+
+## 🚑 Completed Emergency Scenarios
+
+Both review scenarios use the same synthetic incident and care needs, with ICU capacity changed between runs:
+
+| Scenario | Final result | Workflow evidence |
+|---|---|---|
+| 2 ICU beds available | **Success after H5 approval** | H1–H5 participated. H5 first waited for reviewer approval; the reviewer approved preparation and the action was saved in PostgreSQL. |
+| 0 ICU beds available | **Unavailable at H3** | H1 and H2 validated the incident and supplied the hospital snapshot. H3 found no eligible hospital because required ICU capacity was unavailable; H4 and H5 did not run. |
+
+The successful processed emergency event has message ID `f20cc11b-e620-49a5-8c8e-e21f20159e80` and scenario run ID `7e46f8d7-13f4-45db-8e1c-3af09281be39`. The saved run outcome is `success`; approval was simulated, and `external_sending` was `false`.
+
+![Successful scenario outcome and saved reviewer approval in PostgreSQL](docs/screenshots/approved_scenario_database.webp)
+
+## 🔗 Cross-Sector Integration
+
+The integration foundation follows Smart City Hub v3.0 contracts for these sector relationships:
+
+- Emergency
+- Transportation
+- Energy
+- Education
+- Waste Management
+
+The main API accepts supported synthetic v3 envelopes at `POST /v1/webhook`. Acceptance durably records the envelope; an operator explicitly processes an emergency event using `POST /hub/inbox/{message_id}/process`. Processing uses declared local synthetic hospital and route fixtures and is idempotent. The local demo validates and processes synthetic messages; it does not connect to a live Hub or send messages to external partners.
+
+## 📂 Project Structure
+
+```text
+backend/
+    agents/
+    schemas/
+    workflows/
+    hub_adapter.py
+    hub_inbox.py
+    hub_processor.py
+    main.py
+    scenario_api.py
+    scenario_runner.py
+    scenario_store.py
+frontend/
+    public/
+    src/
+contracts/
+datasets/
+docs/
+migrations/
+mock_integrations/
+tests/
+```
+
+## 🚀 Getting Started
+
+### Backend
+
+Run from the repository root in PowerShell:
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-scenario.txt
+```
+
+Configure PostgreSQL and local tokens in `backend/.env` using `backend/.env.example` and `INTEGRATION_HUB.env.example` as templates. Do not commit local credentials. Apply both migrations as a database owner (or run them in pgAdmin’s Query Tool):
+
+```powershell
+psql -h 127.0.0.1 -U healthcare_app -d healthcare_db -f migrations/004_healthcare_scenario_runs.sql
+psql -h 127.0.0.1 -U healthcare_app -d healthcare_db -f migrations/005_hub_inbox.sql
+```
+
+Start the API:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+API documentation is available at `http://127.0.0.1:8000/docs`.
+
+### Frontend
+
+Open a separate terminal:
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+Open the local URL displayed by Vite. The scenario lab is in **Integration Center → Healthcare scenario · H1–H5**. Example JSON scenarios are in `frontend/public/scenarios/`.
+
+### Review Endpoints
+
+| Method and path | Purpose |
 |---|---|
-| `healthcare_scenario_runs` | Saves scenario inputs, participating agents, workflow results, approval actions, outcomes, and timestamps. |
-| `hub_inbox_messages` | Saves accepted synthetic Hub envelopes and their processing status/run reference. |
+| `GET /health` | Check API and database availability. |
+| `POST /v1/webhook` | Validate and store a synthetic Hub v3 event. |
+| `POST /hub/inbox/{message_id}/process` | Explicitly process a stored emergency event through H1–H5. |
+| `GET /scenarios/healthcare/runs?limit=10` | View recent saved scenario runs. |
 
-![Healthcare PostgreSQL tables listed in pgAdmin](docs/screenshots/database_tables.webp)
+More details: [`docs/HUB_INBOUND_WEBHOOK.md`](docs/HUB_INBOUND_WEBHOOK.md) and [`docs/SCENARIO_DATABASE_PERSISTENCE.md`](docs/SCENARIO_DATABASE_PERSISTENCE.md).
 
-The two added tables are created by `migrations/004_healthcare_scenario_runs.sql` and `migrations/005_hub_inbox.sql`.
+## ✅ Task 1 — System Foundation
 
-## Run the local review
+- [x] Frontend and backend foundation
+- [x] PostgreSQL database structure and synthetic data
+- [x] Internal data contracts and validation
+- [x] Healthcare agents H1–H5
+- [x] LangGraph emergency scenario workflow
+- [x] Synthetic success and capacity-unavailable scenarios
+- [x] H5 reviewer approval state persisted in PostgreSQL
 
-Requirements: Python 3.11+, Node.js, PostgreSQL, and PowerShell.
+## 📖 Documentation
 
-1. Create a virtual environment and install the scenario dependencies:
+- [Getting Started](START_HERE.md)
+- [Task 1 Handoff](TASK1_HANDOFF.md)
+- [Team Setup](TEAM_SETUP.md)
+- [Data Contracts](CONTRACTS_README.md)
+- [Hub Adapter](HUB_UPDATE_README.md)
+- [Inbound webhook](docs/HUB_INBOUND_WEBHOOK.md)
+- [Scenario database persistence](docs/SCENARIO_DATABASE_PERSISTENCE.md)
 
-   ```powershell
-   py -3.11 -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install -r requirements-scenario.txt
-   ```
+## ⚠️ Disclaimer
 
-2. Configure `backend/.env` using `backend/.env.example`, then apply the migrations as a database owner. For the inbound webhook, configure the `healthcare_app` database role and the tokens described in `docs/HUB_INBOUND_WEBHOOK.md`.
+This is an academic simulation project using synthetic data. It does not provide real medical diagnosis or clinical decisions, connect to a live healthcare Hub, reserve real resources, dispatch ambulances, or provide live healthcare services.
 
-   ```powershell
-   psql -h 127.0.0.1 -U healthcare_app -d healthcare_db -f migrations/004_healthcare_scenario_runs.sql
-   psql -h 127.0.0.1 -U healthcare_app -d healthcare_db -f migrations/005_hub_inbox.sql
-   ```
+---
 
-   You can also run each SQL file in pgAdmin’s Query Tool.
-
-3. Start the API:
-
-   ```powershell
-   .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
-   ```
-
-4. Start the frontend in another PowerShell window:
-
-   ```powershell
-   cd frontend
-   npm install
-   npm run dev
-   ```
-
-5. Open the local Vite URL and use **Integration Center → Healthcare scenario · H1–H5** to run the scenarios and review saved runs.
-
-The review API also provides `GET /scenarios/healthcare/runs?limit=10`. Synthetic inbound emergency events are accepted at `POST /v1/webhook` and explicitly processed at `POST /hub/inbox/{message_id}/process`. Processing is idempotent: repeating the request returns the stored run. See [`docs/HUB_INBOUND_WEBHOOK.md`](docs/HUB_INBOUND_WEBHOOK.md) for the event envelope and authorization headers.
-
-## Integration scope
-
-The local adapter validates Integration Hub Protocol V3.0 envelopes and works with synthetic event data and local fixtures. Live Hub connectivity and external partner responses are outside the demonstrated run. Approval records preparation readiness only; it does not initiate dispatch.
+**MedCity AI | Intelligent Healthcare Coordination**
