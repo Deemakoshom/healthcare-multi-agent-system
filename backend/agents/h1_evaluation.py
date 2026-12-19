@@ -4,7 +4,7 @@ import argparse
 import time
 from pathlib import Path
 
-from backend.agents.h1_llm import extract_llm
+from backend.agents.h1_llm import extract_llm, extract_llm_raw
 from backend.agents.h1_text_extractor import extract_mock
 
 
@@ -150,9 +150,19 @@ def main():
         default="both"
     )
 
+    parser.add_argument(
+        "--dataset",
+        default="tests/h1_labeled_reports.json",
+        help="JSON report dataset, relative to the project root or an absolute path",
+    )
+
     args = parser.parse_args()
 
-    path = ROOT / "tests" / "h1_labeled_reports.json"
+    path = Path(args.dataset)
+    if not path.is_absolute():
+        path = ROOT / path
+    if not path.is_file():
+        raise FileNotFoundError(f"Evaluation dataset not found: {path}")
 
     reports = json.loads(
         path.read_text(encoding="utf-8")
@@ -165,7 +175,8 @@ def main():
         evaluate(extract_mock, "Regex", reports)
 
     if args.mode in ["llm", "both"]:
-        evaluate(extract_llm, "Qwen3", reports)
+        evaluate(extract_llm_raw, "Qwen3 raw", reports)
+        evaluate(extract_llm, "Hybrid rules + Qwen evidence validation", reports)
 
 
 if __name__ == "__main__":

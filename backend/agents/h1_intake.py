@@ -11,7 +11,7 @@ SUPPORTED_NEEDS = {
 }
 
 
-def assess(data: Incident) -> MedicalRequirements:
+def assess(data: Incident, *, persist: bool = True) -> MedicalRequirements:
 
     # Validate incident data
     data = Incident.model_validate(data.model_dump())
@@ -105,6 +105,7 @@ def assess(data: Incident) -> MedicalRequirements:
         review_reasons=review_reasons
     )
 
-    save_assessment(data, result, extraction_method)
+    if persist:
+        save_assessment(data, result, extraction_method)
 
     return result

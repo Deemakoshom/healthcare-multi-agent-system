@@ -1,0 +1,13 @@
+scenario_success.json: expected H5 awaiting approval until reviewer action
+  actual: awaiting_approval; H5=awaiting_approval; blocked_at=prepare
+scenario_success.json + reviewer click: expected approved preparation
+  actual: success; workflow_status=review_complete; blocked_at=None
+  participating: H1, H2, H3, H4, H3, H4, H5
+  reason: Synthetic plan reached H5 preparation approval; no dispatch was sent.
+  approval action: {'actor': 'UI reviewer (manual action)', 'approved': True, 'approval_ref': 'APR-REVIEWER-CLICK-01', 'recorded_at': '2026-12-05T10:42:00+02:00', 'simulated': True}
+scenario_unavailable.json: expected unavailable / H3 stops for ICU shortage
+  actual: unavailable; workflow_status=hold; blocked_at=select_candidates
+  participating: H1, H2, H3
+  reason: No eligible hospital: required ICU capacity is unavailable.
+manual payload == JSON payload: same input, workflow and outcome after same approval action
+state isolation: unavailable → awaiting_approval → success → unavailable
