@@ -2,7 +2,7 @@
 
 The healthcare review scenario uses a fixed synthetic clock (`2026-12-05T10:42:00+02:00`) and the same workflow for manual entry and JSON playback. The success case reaches H5 and waits for explicit reviewer approval; after approval, H5 records an in-memory simulated approval. The unavailable case stops at H3 because required ICU capacity is unavailable. No real ambulance dispatch, hospital reservation, or external handover is performed. Detailed expected and actual results are in `docs/task1_healthcare_review_log.txt`.
 
-On 2026-12-19, the team ran the complete Windows test suite twice: **978 passed in 25.60 seconds**, then **978 passed in 25.51 seconds**. These runs were before the small Task 2 dashboard wording change. After that UI update, run `cd frontend; npm run build` to verify the final frontend revision.
+On 2026-12-19, the team ran the complete Windows test suite twice: **978 passed in 25.60 seconds**, then **978 passed in 25.51 seconds**. Those runs preceded the small Task 2 dashboard wording change. The updated frontend was subsequently production-built successfully in the review workspace with Vite 7.3.8 (30 modules). npm printed an environment configuration warning for `http-proxy`; the build itself passed. The full backend suite was not rerun after the wording-only frontend change.
 
 Malformed JSON is rejected in the interface while preserving the existing scenario and result; a valid scenario can then be loaded. The scenario tests also cover manual/JSON parity and running both outcomes in either order.
 

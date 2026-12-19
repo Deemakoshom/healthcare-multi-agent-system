@@ -38,7 +38,7 @@ The system integrates with other smart city sectors through a shared Hub communi
 | H4 | Ambulance Planning | Coordinate routes and resource reservations |
 | H5 | Preparation & Handover | Reception, approval and handover |
 
-Agent implementation is currently in progress.
+All five agent modules are implemented. The local synthetic H1–H5 scenario runs through per-run LangGraph bindings. Live Hub connectivity remains pending.
 
 ## 🏗️ System Architecture
 
@@ -189,9 +189,9 @@ The replay validates prerecorded integration messages without sending requests t
 - [x] Integration fixture replay
 - [x] LangGraph foundation
 - [x] GitHub repository
-- [ ] Complete individual agent implementations
-- [ ] End-to-end agent orchestration
-- [ ] Live cross-sector integration
+- [x] Complete individual agent implementations (H1–H5 modules are present).
+- [x] End-to-end orchestration for the local synthetic H1–H5 scenario.
+- [ ] Live cross-sector Hub integration (awaiting Hub test endpoint and partner verification).
 
 ## 📖 Documentation
 
