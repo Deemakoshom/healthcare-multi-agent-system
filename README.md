@@ -150,6 +150,10 @@ For the successful case, H1–H5 participate: H1 validates the incident, H2 supp
 
 Expected and actual results, the approval action, and the manual-entry versus JSON comparison are recorded in [`docs/task1_healthcare_review_log.txt`](docs/task1_healthcare_review_log.txt). The same workflow can be started from manual inputs or either JSON example under `frontend/public/scenarios/`.
 
+### JSON error handling and recovery
+
+The scenario file loader validates the complete JSON before applying it. A malformed file shows a clear error and preserves the current inputs and last result; loading a valid scenario JSON updates the inputs and clears any stale result. These behaviors are covered by [`frontend/tests/healthcareScenarioInput.test.js`](frontend/tests/healthcareScenarioInput.test.js). Run the frontend scenario tests from the `frontend/` directory with `npm run test:scenarios`. The recorded run sequence and expected/actual outcomes are in [`docs/task1_healthcare_review_log.txt`](docs/task1_healthcare_review_log.txt).
+
 ## 🔗 Cross-Sector Integration
 
 The integration foundation follows Smart City Hub v3.0 contracts for these sector relationships:
