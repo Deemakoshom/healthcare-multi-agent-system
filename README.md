@@ -130,10 +130,11 @@ The screenshots below are from the local review interface. The simulation clock 
 
 | Evidence | What it shows |
 |---|---|
-| ![MedCity AI command center dashboard](docs/screenshots/command_center_dashboard.webp) | The command center dashboard and synthetic project overview. The “API + DB connected” indicator is local app status; the screenshot does not indicate a live Smart City Hub connection. |
 | ![Successful healthcare scenario result](docs/screenshots/scenario_success_result.webp) | The success JSON inputs and final `SUCCESS` result. The plan reached H5 preparation approval; this is a simulated approval and no ambulance dispatch was sent. |
+| ![MedCity AI command center dashboard](docs/screenshots/command_center_dashboard.webp) | The command center dashboard and synthetic project overview. The “API + DB connected” indicator is local app status; the screenshot does not indicate a live Smart City Hub connection. |
 | ![Unavailable healthcare scenario result](docs/screenshots/scenario_unavailable_result.webp) | The unavailable JSON inputs (`icu_beds_available: 0`) and the reason: no eligible hospital because required ICU capacity is unavailable. |
 | ![Participating agents in the unavailable scenario](docs/screenshots/scenario_unavailable_agents.webp) | The unavailable case's participating agents: H1 validates the incident, H2 supplies the hospital snapshot, and H3 excludes `FAC-DEMO-01` for insufficient `icu_bed` capacity. H4 and H5 do not run after H3 finds no eligible facility. |
+| ![Smart City Hub contract catalog in the Integration Center](docs/screenshots/integration_contract_catalog.webp) | The Integration Center's contract catalog lists example partner contracts, directions, phases, and message types. The project uses a mock adapter; this catalog is documentation/UI evidence and does not mean a live Hub connection is active. |
 
 For the successful case, H1–H5 participate: H1 validates the incident, H2 supplies the snapshot, H3 checks and ranks eligible facilities, H4 checks the route and simulated transport capacity, and H5 checks preparation evidence and waits for reviewer approval. The reviewer action changes the result from `awaiting_approval` to `success`; the system still does not dispatch an ambulance. The unavailable case stops at H3, as shown above.
 
