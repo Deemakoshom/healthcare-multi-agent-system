@@ -152,6 +152,9 @@ The integration foundation follows Smart City Hub v3.0 contracts for these secto
 
 The main API accepts supported synthetic v3 envelopes at `POST /v1/webhook`. Acceptance durably records the envelope; an operator explicitly processes an emergency event using `POST /hub/inbox/{message_id}/process`. Processing uses declared local synthetic hospital and route fixtures and is idempotent. The local demo validates and processes synthetic messages; it does not connect to a live Hub or send messages to external partners.
 
+- Sample synthetic partner messages: [`phase1_expected_trace.json`](mock_integrations/phase1_expected_trace.json).
+- Webhook example and setup: [`HUB_INBOUND_WEBHOOK.md`](docs/HUB_INBOUND_WEBHOOK.md).
+
 ## 📂 Project Structure
 
 ```text
